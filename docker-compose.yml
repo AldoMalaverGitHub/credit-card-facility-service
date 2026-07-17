@@ -1,0 +1,37 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: credit-card-facility-db
+    environment:
+      POSTGRES_DB: credit_card_db
+      POSTGRES_USER: credit_card_user
+      POSTGRES_PASSWORD: credit_card_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - credit_card_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U credit_card_user -d credit_card_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  credit-card-facility-service:
+    build:
+      context: .
+      dockerfile: src/main/docker/Dockerfile.multistage
+    container_name: credit-card-facility-service
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/credit_card_db
+      DB_USERNAME: credit_card_user
+      DB_PASSWORD: credit_card_pass
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  credit_card_db_data:

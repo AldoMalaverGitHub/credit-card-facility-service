@@ -1,0 +1,33 @@
+####
+# Dockerfile en modo JVM para credit-card-facility-service (Java 25).
+#
+# Build:
+#   ./mvnw package
+#   docker build -f src/main/docker/Dockerfile.jvm -t credit-card-facility-service:jvm .
+#
+# Run:
+#   docker run -i --rm -p 8080:8080 \
+#     -e DB_URL=jdbc:postgresql://<host>:5432/credit_card_db \
+#     -e DB_USERNAME=credit_card_user \
+#     -e DB_PASSWORD=credit_card_pass \
+#     credit-card-facility-service:jvm
+####
+FROM eclipse-temurin:25-jre-alpine
+
+ENV LANGUAGE='en_US:en'
+
+RUN addgroup -S quarkus && adduser -S quarkus -G quarkus
+USER quarkus
+
+WORKDIR /deployments
+
+COPY --chown=quarkus:quarkus target/quarkus-app/lib/ /deployments/lib/
+COPY --chown=quarkus:quarkus target/quarkus-app/*.jar /deployments/
+COPY --chown=quarkus:quarkus target/quarkus-app/app/ /deployments/app/
+COPY --chown=quarkus:quarkus target/quarkus-app/quarkus/ /deployments/quarkus/
+
+EXPOSE 8080
+
+ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+
+ENTRYPOINT [ "java", "-jar", "/deployments/quarkus-run.jar" ]

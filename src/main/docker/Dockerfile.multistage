@@ -1,0 +1,36 @@
+####
+# Dockerfile multi-stage: compila el proyecto con Maven y luego arma la imagen runtime.
+#
+# Build:
+#   docker build -f src/main/docker/Dockerfile.multistage -t credit-card-facility-service:latest .
+#
+# Run:
+#   docker run -i --rm -p 8080:8080 credit-card-facility-service:latest
+####
+
+# ---- Etapa de build ----
+FROM maven:3.9-eclipse-temurin-25 AS build
+WORKDIR /workspace
+
+COPY pom.xml .
+COPY src ./src
+
+RUN mvn -B -q package -DskipTests
+
+# ---- Etapa runtime ----
+FROM eclipse-temurin:25-jre-alpine
+WORKDIR /deployments
+
+RUN addgroup -S quarkus && adduser -S quarkus -G quarkus
+USER quarkus
+
+COPY --chown=quarkus:quarkus --from=build /workspace/target/quarkus-app/lib/ /deployments/lib/
+COPY --chown=quarkus:quarkus --from=build /workspace/target/quarkus-app/*.jar /deployments/
+COPY --chown=quarkus:quarkus --from=build /workspace/target/quarkus-app/app/ /deployments/app/
+COPY --chown=quarkus:quarkus --from=build /workspace/target/quarkus-app/quarkus/ /deployments/quarkus/
+
+EXPOSE 8080
+
+ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+
+ENTRYPOINT [ "java", "-jar", "/deployments/quarkus-run.jar" ]
